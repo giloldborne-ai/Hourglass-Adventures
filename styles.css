@@ -1232,3 +1232,15 @@ button:disabled { opacity: .42; cursor: not-allowed; }
     bottom: calc(22px + env(safe-area-inset-bottom));
   }
 }
+/* Fix iOS Home Screen Web App Bottom White Bar */
+html, body {
+  background-color: #07080c;
+}
+@media (display-mode: standalone) {
+  html, body, #app {
+    height: 100vh;
+  }
+  #mProf > .modal-box {
+    max-height: 100vh;
+  }
+}
