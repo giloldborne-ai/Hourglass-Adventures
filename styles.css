@@ -1219,3 +1219,16 @@ button:disabled { opacity: .42; cursor: not-allowed; }
   padding-top: 6px;
   border-top: 1px solid rgba(212, 162, 70, .3);
 }
+/* iPhone Safe-Area Clearance (Dynamic Island & Home Bar) */
+@supports (padding-top: env(safe-area-inset-top)) {
+  #app {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  #mProf .modal-hd {
+    padding-top: calc(13px + env(safe-area-inset-top));
+  }
+  .tt-fab {
+    bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+}
