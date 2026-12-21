@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Timer Battles — 16-Bit Retro RPG</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div id="app">
+  <!-- GLOBAL ERROR RECOVERY OVERLAY -->
+  <div id="errCard" class="hidden err-card">
+    <div class="rpg" style="color:#fca5a5;font-size:16px">⚠ Startup Recovery</div>
+    <div id="errMsg" style="font-size:12px;color:#fecaca;word-break:break-word"></div>
+    <button class="btn btn-red" onclick="hardReset()">Reset Save &amp; Reload</button>
+  </div>
+
+  <!-- OLED POCKET / SCREEN-LOCK MODE -->
+  <div id="pocketOverlay" class="hidden">
+    <div class="px" style="font-size:10px;color:#475569;letter-spacing:2px;margin-bottom:8px">🔒 POCKET / SCREEN-LOCK SAFE MODE</div>
+    <div id="pkSpell" class="rpg" style="font-size:16px;color:#d4a246;margin-bottom:6px">Quick Jab</div>
+    <div id="pkTime" class="px" style="font-size:44px;color:#e2e8f0;letter-spacing:2px;margin-bottom:8px">00:30</div>
+        <div id="pkHeat" class="px" style="font-size:12px;color:#fb923c;margin-bottom:26px">Dimmed Screen • Keep App Open</div>
+    <button id="pkWakeBtn" class="btn" style="padding:12px 24px;border-color:#64748b;color:#cbd5e1" onclick="setPocket(false)">🔓 TAP TO WAKE SCREEN</button>
+  </div>
+
+  <!-- =================================================================
+       SCREEN 1: CHARACTER CREATION (INITIAL HERO OR RECRUITING HERO #2–4)
+  ================================================================== -->
+  <section id="screenCreate" class="flex col" style="height:100%;background:linear-gradient(180deg,#1a1612,#090b10)">
+    <div class="shrink0 flex between aic" style="padding:10px 10px 6px">
+      <button id="btnCrBack" class="btn hidden" style="padding:5px 8px;font-size:10px" onclick="cancelRecruit()">← TAVERN</button>
+      <div class="f1" style="text-align:center">
+        <div id="crSub" class="px" style="font-size:9px;color:#d4a246;letter-spacing:1.6px">16-BIT FOCUS &amp; WORKOUT RPG</div>
+        <div id="crTitle" class="rpg" style="font-size:19px;color:#fef08a;text-shadow:0 2px 4px #000">TIMER BATTLES</div>
+      </div>
+      <div id="crSpacer" class="hidden" style="width:68px"></div>
+    </div>
+
+    <div style="padding:0 10px 8px" class="shrink0">
+      <div id="wrapCreate" class="wow-frame" style="height:185px;min-height:185px;overflow:hidden;position:relative;background:#38bdf8">
+        <canvas id="cvCreate" width="200" height="100" style="width:100%;height:100%"></canvas>
+        <div style="position:absolute;bottom:6px;left:7px;right:7px;display:flex;justify-content:space-between;pointer-events:none">
+          <span id="crTag" class="px" style="background:rgba(10,12,18,.84);border:1px solid #d4a246;padding:3px 7px;border-radius:4px;font-size:10px;color:#fef08a">Male Human Shadowblade</span>
+          <span class="px" style="background:rgba(10,12,18,.84);border:1px solid #d4a246;padding:3px 7px;border-radius:4px;font-size:10px;color:#fcd34d">Lv 1 • 0 Talents</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="f1 scroll-y flex col g8" style="min-height:0;overflow-y:auto;padding:0 10px 10px">
+      <div class="flex g6">
+        <div class="f1">
+          <div class="rpg" style="font-size:10px;color:#d4a246;margin-bottom:4px">HERO NAME</div>
+          <div class="flex g4">
+            <input id="crName" type="text" maxlength="16" value="Aldric" class="name-input" />
+            <button class="btn" style="padding:7px 10px" onclick="randName()" title="Random Name">🎲</button>
+          </div>
+        </div>
+        <div style="width:140px">
+          <div class="rpg" style="font-size:10px;color:#d4a246;margin-bottom:4px">GENDER</div>
+          <div class="grid2">
+            <button id="gMale" class="btn-tab on" style="padding:7px 4px" onclick="setGender('male')">♂ Male</button>
+            <button id="gFemale" class="btn-tab" style="padding:7px 4px" onclick="setGender('female')">♀ Female</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex between aic" style="margin-bottom:4px">
+          <span class="rpg" style="font-size:10px;color:#d4a246">RACE (5)</span>
+          <span id="crRacePass" class="px" style="font-size:10px;color:#fcd34d">Versatile</span>
+        </div>
+        <div id="crRaces" class="grid5" style="margin-bottom:5px"></div>
+        <div id="crRaceDesc" class="card" style="font-size:11px;color:#cbd5e1;padding:6px 9px"></div>
+      </div>
+
+      <div>
+        <div class="rpg" style="font-size:10px;color:#d4a246;margin-bottom:4px">CLASS (4)</div>
+        <div id="crClasses" class="flex col g6"></div>
+      </div>
+    </div>
+
+    <div class="wow-dock shrink0" style="padding:9px 10px">
+      <button id="btnCrEnter" class="btn btn-gold unleash rpg" style="width:100%;padding:11px;font-size:13px" onclick="enterWorld()">⚔️ ENTER THE WORLD</button>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       SCREEN 2: THE HOURGLASS TAVERN (4-HERO ROSTER + BOUNCING '!')
+  ================================================================== -->
+  <section id="screenTavern" class="hidden flex col" style="height:100%">
+    <header class="wow-hud shrink0 flex aic between g6" style="padding:6px 8px">
+      <div class="flex aic f1">
+        <div class="ring" onclick="openModal('mHero')" style="cursor:pointer">
+          <div class="ring-in"><canvas id="cvTavPort" width="32" height="32" style="width:100%;height:100%"></canvas></div>
+          <span id="tavLvl" class="lvl-badge">1</span>
+        </div>
+        <div class="wow-frame f1" style="margin-left:-11px;padding:4px 8px 4px 15px;border-radius:0 7px 7px 0">
+          <div class="flex between aic" style="margin-bottom:2px">
+            <span id="tavName" class="rpg trunc" style="font-size:12px;color:#fef08a">ALDRIC</span>
+            <span id="tavGold" class="px" style="font-size:11px;color:#fde047">🪙 50g</span>
+          </div>
+          <div class="bar-bg" style="margin-bottom:2px">
+            <div id="tavHpFill" class="hp-fill" style="width:100%"></div>
+            <div id="tavHpTxt" class="bar-txt">115/115</div>
+          </div>
+          <div class="flex between" style="font-size:10px">
+            <span id="tavSub" class="trunc" style="color:#fcd34d">Male Human Shadowblade</span>
+            <span id="tavStat" class="px" style="color:#7dd3fc">⚔16 🛡2</span>
+          </div>
+        </div>
+      </div>
+            <div class="flex g4 shrink0">
+        <button class="btn flex col center" style="width:36px;height:38px;padding:0" onclick="openModal('mRoster')" title="Tavern Roster">
+          <span style="font-size:13px;line-height:1">👥</span>
+          <span id="tavPartyCount" class="px" style="font-size:8px;color:#fcd34d;margin-top:1px">1/4</span>
+        </button>
+        <button class="btn" style="width:34px;height:38px;padding:0;font-size:16px" onclick="openModal('mCfg')" title="Config">⚙️</button>
+      </div>
+    </header>
+
+    <main id="wrapTavern" class="f1" style="position:relative;overflow:hidden;background:#1b110a">
+      <canvas id="cvTavern" width="200" height="240" style="width:100%;height:100%;cursor:pointer"></canvas>
+            <div class="rpg tav-banner">🍺 THE HOURGLASS TAVERN</div>
+      <button id="tavFocusPill" class="btn focus-pill" onclick="toggleFocusLock()" style="position:absolute;top:33px;left:7px" title="Toggle Focus Mode for quests">🌙 FOCUS: OFF</button>
+      <button id="tavRestPill" class="hidden btn" onclick="openModal('mRest')" style="position:absolute;top:7px;right:7px;padding:3px 8px;border-color:#f59e0b;font-size:10px">🔥 <span id="tavRestPillTxt">05:00</span></button>
+      <button id="tavAdvPill" class="hidden btn" onclick="openModal('mAdv')" style="position:absolute;top:7px;right:7px;padding:3px 8px;border-color:#38bdf8;color:#bae6fd;font-size:10px">🧭 <span id="tavAdvPillTxt">00:00</span></button>
+    </main>
+
+    <!-- COMPACT 4-SLOT TAVERN PARTY STRIP -->
+    <section id="tavPartyBar" class="party-strip shrink0 grid4"></section>
+
+        <footer class="wow-dock shrink0 flex col g6" style="padding:7px 7px 6px">
+      <div class="xp-bar">
+        <div id="tavXpFill" class="xp-fill" style="width:0%"></div>
+        <div class="xp-seg"></div>
+        <div id="tavXpTxt" class="bar-txt" style="font-size:9px">LVL 1 / 60 • 0 / 60 XP</div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- =================================================================
+       SCREEN 3: STREAMLINED CLASSIC WOW BATTLE ARENA (ZERO BOTTOM NAV)
+  ================================================================== -->
+  <section id="screenBattle" class="hidden flex col" style="height:100%;position:relative">
+    <div id="hitVig" class="hidden vignette"></div>
+
+    <header class="wow-hud shrink0" style="padding:6px 7px">
+      <div class="grid2">
+        <div class="flex aic">
+          <div class="ring">
+            <div class="ring-in"><canvas id="cvBatHero" width="32" height="32" style="width:100%;height:100%"></canvas></div>
+            <span id="bHeroLvl" class="lvl-badge">1</span>
+          </div>
+          <div class="wow-frame f1" style="margin-left:-10px;padding:3px 6px 3px 13px;border-radius:0 6px 6px 0">
+            <div class="flex between aic">
+              <span id="bHeroName" class="rpg trunc" style="font-size:10px;color:#fef08a">ALDRIC</span>
+              <span id="bHeroBuffs" style="font-size:9px"></span>
+            </div>
+            <div class="bar-bg" style="margin:2px 0">
+              <div id="bHeroHp" class="hp-fill" style="width:100%"></div>
+              <div id="bHeroSh" class="sh-fill" style="width:0%"></div>
+              <div id="bHeroHpTxt" class="bar-txt">115/115</div>
+            </div>
+            <div class="flex between aic">
+              <div id="bResPips" class="flex g4"></div>
+              <span id="bResTxt" class="px" style="font-size:9px;color:#bae6fd">0/5</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex aic">
+          <div class="wow-frame f1" style="margin-right:-10px;padding:3px 13px 3px 6px;border-radius:6px 0 0 6px;text-align:right">
+            <div class="flex between aic">
+              <span id="bEnLvl" class="px" style="font-size:9px;color:#fcd34d">LV1</span>
+              <span id="bEnName" class="rpg trunc" style="font-size:10px;color:#fecaca">GOBLIN</span>
+            </div>
+            <div class="bar-bg" style="margin:2px 0">
+              <div id="bEnHp" class="boss-fill" style="width:100%"></div>
+              <div id="bEnHpTxt" class="bar-txt">72/72</div>
+            </div>
+            <div class="flex between aic" style="font-size:9px">
+              <span id="bEnDebuff" style="color:#fb923c"></span>
+              <span id="bEnInt" class="trunc" style="color:#cbd5e1">Strike</span>
+            </div>
+          </div>
+          <div class="ring ring-boss">
+            <div class="ring-in"><canvas id="cvBatEn" width="32" height="32" style="width:100%;height:100%"></canvas></div>
+            <span id="bBossCrown" class="hidden lvl-badge" style="left:auto;right:-3px;background:#991b1b">👑</span>
+          </div>
+        </div>
+      </div>
+      <div id="bHeavyWarn" class="hidden heavy-warn"></div>
+    </header>
+
+    <!-- COMPACT DUNGEON PARTY SWITCHER (VISIBLE ONLY IN DUNGEONS) -->
+    <section id="bPartyBar" class="b-party-bar hidden shrink0"></section>
+
+    <main id="wrapBattle" class="f1" style="position:relative;overflow:hidden;background:#10241b;min-height:140px">
+      <canvas id="cvBattle" width="200" height="160" style="width:100%;height:100%"></canvas>
+      <div id="bQuestTag" class="wow-frame px trunc" style="position:absolute;top:6px;left:6px;padding:2px 8px;font-size:10px;color:#fde68a;max-width:190px;pointer-events:none">📜 Quest</div>
+      <div class="flex g4" style="position:absolute;top:6px;right:6px">
+                <button id="btnPocket" class="btn hidden" style="padding:0 7px;height:30px;font-size:10px;border-color:#38bdf8;color:#bae6fd" onclick="setPocket(true)" title="Dim screen safely">🔒 Pocket</button>
+        <button id="btnInspect" class="btn" style="width:30px;height:30px;padding:0;font-size:13px" onclick="toggleInspect()" title="Inspect Abilities">?</button>
+        <button class="btn" style="width:30px;height:30px;padding:0;font-size:13px" onclick="reqRetreat()" title="Retreat">🏳️</button>
+        <button class="btn" style="width:30px;height:30px;padding:0;font-size:13px" onclick="openModal('mCfg')" title="Config">⚙️</button>
+      </div>
+      <div id="defeatBox" class="hidden modal-bg" style="z-index:25">
+        <div class="wow-frame" style="padding:16px;text-align:center;max-width:295px;border-color:#dc2626">
+          <div style="font-size:28px">☠️</div>
+          <div id="defTitle" class="rpg" style="font-size:16px;color:#f87171;margin:4px 0">DEFEATED</div>
+          <div id="defSub" style="font-size:12px;color:#cbd5e1;margin-bottom:12px">Carried back to The Hourglass Tavern battered at 15% HP. Rest by the hearth, eat tavern food, or swap to a fresh hero!</div>
+          <button class="btn btn-green rpg" style="width:100%;padding:9px" onclick="reviveTavern()">🍺 RETURN TO TAVERN</button>
+        </div>
+      </div>
+    </main>
+
+        <!-- FULL BOTTOM-HALF COUNTDOWN & READY ALERT STAGE (SHOWN WHEN CASTING / READY) -->
+    <section id="battleTimerStage" class="hidden f1 battle-timer-stage">
+      <!-- INITIATIVE ROLL -->
+      <div id="btInit" class="hidden flex col center g8 f1" style="text-align:center">
+        <div id="btInitSpell" class="px" style="font-size:12px;color:#fcd34d;letter-spacing:1.5px;text-transform:uppercase">QUICK JAB</div>
+        <div id="btInitTxt" class="rpg" style="font-size:18px;color:#fef08a;text-shadow:0 2px 8px #000">🎲 ROLLING INITIATIVE...</div>
+      </div>
+
+      <!-- ACTIVE COUNTDOWN CLOCK -->
+      <div id="btCast" class="hidden flex col between f1" style="width:100%">
+        <div class="flex between aic g6">
+          <div class="flex aic g6 f1" style="min-width:0">
+            <canvas id="btSpellIc" width="16" height="16" style="width:26px;height:26px;flex-shrink:0"></canvas>
+            <span id="btSpellName" class="rpg trunc" style="font-size:15px;color:#fef08a">Quick Jab</span>
+          </div>
+          <span id="btFocusBadge" class="px prot-badge shrink0">🌙 Relaxed</span>
+        </div>
+
+        <div class="big-clock-wrap">
+          <div id="btClock" class="px big-clock">00:30</div>
+          <div id="btClockSub" class="px" style="font-size:10px;color:#cbd5e1;letter-spacing:1.6px;margin-top:4px">CHANNELING ATTACK</div>
+          <div class="bar-bg big-cast-bar">
+            <div id="btBar" class="cast-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="flex between aic g8">
+          <button class="btn" style="padding:8px 12px;border-color:#38bdf8;color:#bae6fd;font-size:10px" onclick="setPocket(true)">🔒 POCKET DIM</button>
+          <button class="btn btn-red" style="padding:8px 14px;font-size:10px" onclick="abandonCast()">ABANDON</button>
+        </div>
+      </div>
+
+      <!-- TIMER FINISHED / OVERCOOKING ALERT & UNLEASH -->
+      <div id="btReady" class="hidden flex col between f1" style="width:100%">
+        <div class="flex between aic g6">
+          <span class="rpg" style="font-size:14px;color:#fef08a;letter-spacing:.6px">⏰ TIME'S UP! SPELL READY!</span>
+          <button id="btSilenceBtn" class="btn hidden" style="padding:5px 9px;font-size:10px;border-color:#fbbf24" onclick="silenceAlert()">🔕 SILENCE</button>
+        </div>
+
+        <div class="big-clock-wrap">
+          <div id="btReadyClock" class="px big-clock ready">+00:00</div>
+          <div class="flex center aic g8 px" style="font-size:11px;margin-top:6px">
+            <span id="btHeatStage" style="color:#fb923c">🔥 WARM</span>
+            <span style="color:#64748b">•</span>
+            <span id="btHeatPct" style="color:#fef08a">+0% OVERCOOK DMG</span>
+          </div>
+        </div>
+
+        <button id="btUnleashBtn" class="btn btn-gold unleash rpg big-unleash-btn" onclick="unleashSpell()">
+          <span style="font-size:15px">⚡ <span id="btReadyTxt">UNLEASH ATTACK!</span></span>
+          <span id="btReadyEst" class="px" style="font-size:11px;margin-top:3px">~35 DMG</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- BOTTOM DOCK (HIDDEN DURING ACTIVE TIMER): 2-LINE LOG + GARGOYLE 5-SLOT BAR + XP BAR -->
+        <footer id="battleDock" class="wow-dock shrink0 flex col g6" style="padding:6px 7px">
+      <div id="battleTip" class="hidden ab-tip"></div>
+      <div id="bLog" class="battle-log"></div>
+      <div class="flex aic g4">
+        <svg width="20" height="60" viewBox="0 0 28 60" class="shrink0">
+          <path d="M26 58 L4 58 L2 44 L9 32 L3 18 L12 6 L19 11 L26 4 L26 24 L20 34 L26 42 Z" fill="#3a4354" stroke="#d4a246" stroke-width="1.5"/>
+          <path d="M12 14 L18 18 L14 23 Z" fill="#1e2430"/><circle cx="15" cy="18" r="2.1" fill="#fbbf24"/>
+          <path d="M6 48 L22 48" stroke="#6b4e19" stroke-width="1.5"/>
+        </svg>
+        <div id="bBar" class="f1 grid5"></div>
+        <svg width="20" height="60" viewBox="0 0 28 60" class="shrink0" style="transform:scaleX(-1)">
+          <path d="M26 58 L4 58 L2 44 L9 32 L3 18 L12 6 L19 11 L26 4 L26 24 L20 34 L26 42 Z" fill="#3a4354" stroke="#d4a246" stroke-width="1.5"/>
+          <path d="M12 14 L18 18 L14 23 Z" fill="#1e2430"/><circle cx="15" cy="18" r="2.1" fill="#fbbf24"/>
+          <path d="M6 48 L22 48" stroke="#6b4e19" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <div class="xp-bar">
+        <div id="bXpFill" class="xp-fill" style="width:0%"></div>
+        <div class="xp-seg"></div>
+        <div id="bXpTxt" class="bar-txt" style="font-size:9px">LVL 1 / 60 • 0 / 60 XP</div>
+      </div>
+    </footer>
+  </section>
+
+  <div id="toast" class="hidden wow-frame toast rpg"></div>
+
+  <!-- =================================================================
+       DEDICATED PARCHMENT & DARK-IRON RPG MODALS
+  ================================================================== -->
+  <!-- 1. QUEST BOARD (WITH "QUESTING AS" HERO SWITCHER) -->
+  <div id="mQuest" class="hidden modal-bg"><div class="modal-box">
+    <div class="modal-hd">
+      <span class="rpg" style="color:#fef08a">📜 TAVERN QUEST BOARD</span>
+      <button class="close-btn" onclick="closeModal('mQuest')">&times;</button>
+    </div>
+        <div id="qHeroBar" class="hero-switch-bar"></div>
+    <div id="qFocusBar" class="focus-bar"></div>
+        <div class="grid3" style="padding:7px;background:#0d0f15;border-bottom:1.5px solid #5c4214">
+      <button id="qz1" class="btn-tab on" style="text-align:left;padding:5px" onclick="setZone('emeraldwood')">
+        <div class="trunc">🌲 Emerald</div>
+        <div style="font-size:8px;color:#cbd5e1">Lv 1–10 • Goblins</div>
+      </button>
+      <button id="qz2" class="btn-tab" style="text-align:left;padding:5px" onclick="setZone('sunmane')">
+        <div class="trunc">🌾 Sunmane</div>
+        <div id="qz2Sub" style="font-size:8px;color:#cbd5e1">🔒 Unlocks Lv 10</div>
+      </button>
+      <button id="qz3" class="btn-tab" style="text-align:left;padding:5px;position:relative" onclick="setZone('artisan')">
+        <span id="pipArtisan" class="pip hidden">?</span>
+        <div class="trunc">⚒️ Artisan</div>
+        <div id="qz3Sub" style="font-size:8px;color:#cbd5e1">Tasks &amp; Dailies</div>
+      </button>
+    </div>
+    <div id="mQuestBd" class="modal-bd flex col g6"></div>
+  </div></div>
+
+  <!-- 1B. CLASSIC WOW QUEST COMPLETE REWARD CHOICE MODAL -->
+  <div id="mQClaim" class="hidden modal-bg"><div class="modal-box" style="max-width:370px;border-color:#fef08a">
+    <div class="modal-hd">
+      <span class="rpg" style="color:#fef08a">📜 QUEST COMPLETE!</span>
+      <button class="close-btn" onclick="closeModal('mQClaim')">&times;</button>
+    </div>
+    <div id="mQClaimBd" class="modal-bd flex col g8"></div>
+  </div></div>
+
+  <!-- 1C. TAVERN ROSTER (PARTY MANAGEMENT — UP TO 4 HEROES) -->
+  <div id="mRoster" class="hidden modal-bg"><div class="modal-box">
+    <div class="modal-hd">
+      <div>
+        <div class="rpg" style="color:#fef08a">👥 TAVERN ROSTER</div>
+        <div id="rosSub" style="font-size:10px;color:#cbd5e1">Shared Gold, Food &amp; Potions • Individual Quests &amp; Gear</div>
+      </div>
+      <button class="close-btn" onclick="closeModal('mRoster')">&times;</button>
+    </div>
+    <div id="mRosterBd" class="modal-bd flex col g6"></div>
+  </div></div>
+
+  <!-- 1D. PROFESSIONS (TO-DO LIST, DAILIES & SOFT CALENDAR) -->
+  <div id="mProf" class="hidden modal-bg"><div class="modal-box">
+    <div class="modal-hd">
+      <div>
+        <div class="rpg" style="color:#fef08a">⚒️ PROFESSIONS &amp; LEDGER</div>
+        <div style="font-size:10px;color:#cbd5e1">Tasks earn XP • 🔄 Dailies earn Gold</div>
+      </div>
+      <button class="close-btn" onclick="closeModal('mProf')">&times;</button>
+    </div>
+    <div id="profHeroBar" class="hero-switch-bar"></div>
+    <div class="grid3" style="padding:6px;background:#0d0f15;border-bottom:1.5px solid #5c4214">
+      <button id="pt0" class="btn-tab on trunc" onclick="TB.PROF.setTab(0)">⚒️ Blacksmithing</button>
+      <button id="pt1" class="btn-tab trunc" onclick="TB.PROF.setTab(1)">⚗️ Alchemy</button>
+      <button id="pt2" class="btn-tab" onclick="TB.PROF.setTab(2)">📅 Calendar</button>
+    </div>
+    <div id="mProfBd" class="modal-bd flex col g6"></div>
+  </div></div>
+  <!-- 1E. ADVENTURE MODE (STOPWATCH EXPEDITION) -->
+  <div id="mAdv" class="hidden modal-bg"><div class="modal-box" style="max-width:385px">
+    <div class="modal-hd">
+      <div>
+        <div class="rpg" style="color:#fef08a">🧭 ADVENTURE MODE</div>
+        <div style="font-size:10px;color:#cbd5e1">Open-Ended Stopwatch • Expedition Journal</div>
+      </div>
+      <button class="close-btn" onclick="closeModal('mAdv')">&times;</button>
+    </div>
+    <div id="advHeroBar" class="hero-switch-bar"></div>
+    <div id="mAdvBd" class="modal-bd flex col g8"></div>
+  </div></div>
+
+  <!-- 2. HEARTH REST TIMER -->
+  <div id="mRest" class="hidden modal-bg"><div class="modal-box" style="max-width:365px">
+    <div class="modal-hd">
+      <span id="rModalTitle" class="rpg" style="color:#fcd34d">🔥 HEARTH REST TIMER</span>
+      <button class="close-btn" onclick="closeModal('mRest')">&times;</button>
+    </div>
+    <div class="modal-bd flex col g8">
+      <div class="card">
+        <div class="flex between" style="font-size:11px;margin-bottom:4px">
+          <span id="rHeroLabel">Current Health</span>
+          <span id="rHpTxt" class="px" style="color:#4ade80">115/115</span>
+        </div>
+        <div class="bar-bg"><div id="rHpFill" class="hp-fill" style="width:100%"></div></div>
+        <div id="rRate" style="font-size:10px;color:#fcd34d;margin-top:4px">+5 HP per minute spent resting</div>
+      </div>
+      <div id="rSetup" class="flex col g8">
+        <div id="rPresets" class="grid4"></div>
+        <div class="card flex between aic">
+          <div class="flex aic g4">
+            <button class="btn" style="padding:4px 9px" onclick="adjRest(-1)">-</button>
+            <input id="rMins" type="number" min="1" max="120" value="5" oninput="onRestIn()" class="rest-input" />
+            <button class="btn" style="padding:4px 9px" onclick="adjRest(1)">+</button>
+          </div>
+          <span id="rPrev" class="px" style="font-size:11px;color:#fcd34d">5m → +25 HP</span>
+        </div>
+        <button id="rStartBtn" class="btn btn-gold rpg" style="padding:9px" onclick="startRest()">🔥 START RESTING BY HEARTH</button>
+        <div class="flex between" style="font-size:10px;color:#94a3b8">
+          <span>🌙 Sleep-Safe Timer</span>
+          <button style="background:none;border:none;color:#fcd34d;text-decoration:underline;font-size:10px" onclick="closeModal('mRest');setShopTab('food');openModal('mShop')">Need instant HP? Buy Food 🍖</button>
+        </div>
+      </div>
+      <div id="rActive" class="hidden flex col g8">
+        <div class="flex between aic">
+          <span class="rpg" style="font-size:11px;color:#fcd34d">WARMING BY THE FIRE...</span>
+          <span id="rRem" class="px" style="font-size:13px;color:#fff">05:00</span>
+        </div>
+        <div class="bar-bg" style="height:18px">
+          <div id="rBar" class="cast-fill" style="width:0%"></div>
+          <div id="rNext" class="bar-txt">Next +5 HP</div>
+        </div>
+        <div class="flex between" style="font-size:10px;color:#6ee7b7">
+          <span>🌙 Keeps healing if you swap heroes</span>
+          <span id="rEarned">Restored: +0 HP</span>
+        </div>
+        <div class="grid2">
+          <button class="btn" onclick="closeModal('mRest')">RUN IN BACKGROUND</button>
+          <button class="btn btn-red" onclick="stopRest(false)">STOP EARLY</button>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- 3. GARRICK'S TAVERN SHOP -->
+  <div id="mShop" class="hidden modal-bg"><div class="modal-box">
+    <div class="modal-hd">
+      <div>
+        <div class="rpg" style="color:#fef08a">🏪 GARRICK'S TAVERN SHOP</div>
+        <div id="shGold" class="px" style="font-size:11px;color:#fde047">🪙 50g</div>
+      </div>
+      <button class="close-btn" onclick="closeModal('mShop')">&times;</button>
+    </div>
+    <div class="grid4" style="padding:6px;background:#0d0f15;border-bottom:1.5px solid #5c4214">
+      <button id="stFood" class="btn-tab on" onclick="setShopTab('food')">🍖 FOOD</button>
+      <button id="stPot" class="btn-tab" onclick="setShopTab('pot')">🧪 WARDS</button>
+      <button id="stGear" class="btn-tab" onclick="setShopTab('gear')">⚔️ GEAR</button>
+      <button id="stSell" class="btn-tab" onclick="setShopTab('sell')">💰 SELL</button>
+    </div>
+    <div id="mShopBd" class="modal-bd flex col g6"></div>
+  </div></div>
+
+  <!-- 4. HERO, SPELLBOOK & BAG (5 SLOTS) -->
+  <div id="mHero" class="hidden modal-bg"><div class="modal-box">
+    <div class="modal-hd">
+      <span class="rpg" style="color:#fef08a">🎒 HERO, SPELLBOOK &amp; BAG</span>
+      <button class="close-btn" onclick="closeModal('mHero')">&times;</button>
+    </div>
+    <div id="mHeroBd" class="modal-bd flex col g8"></div>
+  </div></div>
+
+  <!-- 5. CLASS EVOLUTION TALENT TREE -->
+  <div id="mTalent" class="hidden modal-bg"><div class="modal-box">
+    <div class="modal-hd">
+      <div>
+        <div id="talTitle" class="rpg" style="color:#fef08a">CLASS TALENTS</div>
+        <div id="talPts" style="font-size:11px;color:#cbd5e1">Available: 0</div>
+      </div>
+      <button class="close-btn" onclick="closeModal('mTalent')">&times;</button>
+    </div>
+    <div id="mTalentBd" class="modal-bd flex col g8"></div>
+    <div class="flex between aic" style="padding:7px 10px;border-top:1px solid #5c4214;background:#0d0f15">
+      <span style="font-size:10px;color:#94a3b8">+1 Point every level (Lv 2–60)</span>
+      <button class="btn btn-red" style="padding:4px 8px;font-size:10px" onclick="respecTalents()">Free Respec</button>
+    </div>
+  </div></div>
+
+  <!-- 6. DUNGEON BOSS LOOT DROP MODAL -->
+  <div id="mDungLoot" class="hidden modal-bg"><div class="modal-box" style="max-width:380px;border-color:#fef08a">
+    <div class="modal-hd">
+      <div>
+        <div id="dlTitle" class="rpg" style="color:#fef08a">👑 BOSS LOOT DROP!</div>
+        <div id="dlSub" class="px" style="font-size:10px;color:#fcd34d">Assign to any party hero or sell for gold</div>
+      </div>
+    </div>
+    <div id="mDungLootBd" class="modal-bd flex col g8"></div>
+  </div></div>
+
+  <!-- 7. DUNGEON CAMP / GAUNTLET PROGRESS MODAL -->
+  <div id="mDungCamp" class="hidden modal-bg"><div class="modal-box" style="max-width:385px;border-color:#d4a246">
+    <div class="modal-hd">
+      <div>
+        <div id="dcTitle" class="rpg" style="color:#fef08a">🏰 DUNGEON CAMP</div>
+        <div id="dcSub" style="font-size:10px;color:#cbd5e1">Boss Gauntlet Progress</div>
+      </div>
+    </div>
+    <div id="mDungCampBd" class="modal-bd flex col g8"></div>
+  </div></div>
+
+  <!-- CUSTOM TIMER -->
+  <div id="mCustom" class="hidden modal-bg"><div class="modal-box" style="max-width:340px">
+    <div class="modal-hd">
+      <span class="rpg" style="color:#fef08a">+ CUSTOM CHANNEL</span>
+      <button class="close-btn" onclick="closeModal('mCustom')">&times;</button>
+    </div>
+    <div class="modal-bd flex col g8">
+      <div class="flex between aic">
+        <span>Duration</span>
+        <span id="cuDur" class="px" style="font-size:15px;color:#f3d479">2m 00s</span>
+      </div>
+      <input id="cuRange" type="range" min="30" max="5400" step="30" value="120" oninput="updCustom()" style="width:100%" />
+      <div class="card flex between aic">
+        <span>Est. Damage (plus Overcook!)</span>
+        <span id="cuDmg" class="px" style="color:#4ade80">~35 DMG</span>
+      </div>
+      <button class="btn btn-gold rpg" style="padding:9px" onclick="goCustom()">ROLL INITIATIVE &amp; CHANNEL</button>
+    </div>
+  </div></div>
+
+    <!-- CONFIG & TEST TOOLS -->
+  <div id="mCfg" class="hidden modal-bg"><div class="modal-box" style="max-width:365px">
+    <div class="modal-hd">
+      <span class="rpg" style="color:#fef08a">⚙️ CONFIG &amp; TEST TOOLS</span>
+      <button class="close-btn" onclick="closeModal('mCfg')">&times;</button>
+    </div>
+    <div class="modal-bd flex col g6">
+      <label class="card flex between aic" style="cursor:pointer">
+        <div>
+          <div style="color:#fcd34d;font-weight:700;font-size:12px">⚡ Prototype Fast-Timers</div>
+          <div style="font-size:10px;color:#94a3b8">3s–12s casts, fast Overcook (+5%/s), 3s Rest ticks</div>
+        </div>
+        <input id="cFast" type="checkbox" onchange="togCfg('fast')" />
+      </label>
+      <div id="cAmuletBox" class="card flex between aic"></div>
+      <label class="card flex between aic" style="cursor:pointer">
+        <div>
+          <div style="font-weight:700;font-size:12px">☀ Keep Screen Awake (Wake Lock)</div>
+          <div style="font-size:10px;color:#94a3b8">Optional for desk/gym sessions</div>
+        </div>
+        <input id="cWake" type="checkbox" onchange="togCfg('wake')" />
+      </label>
+      <label class="card flex between aic" style="cursor:pointer">
+        <span style="font-weight:700;font-size:12px">🔊 Retro SFX (Web Audio)</span>
+        <input id="cAudio" type="checkbox" onchange="togCfg('audio')" />
+      </label>
+
+      <div class="card flex col g6" style="border-color:#9e7626">
+        <div class="rpg" style="font-size:10px;color:#fcd34d">🛠️ DEV / QA TOOLS</div>
+        <div class="grid2">
+          <button class="btn btn-green" style="font-size:10px;padding:6px 4px" onclick="devPreset(10)">🌲 LV10 PARTY</button>
+          <button class="btn btn-blue" style="font-size:10px;padding:6px 4px" onclick="devPreset(20)">☀️ LV20 RAID PARTY</button>
+        </div>
+        <div class="grid3">
+          <button class="btn" style="font-size:10px" onclick="testLvl()">+1 LEVEL</button>
+          <button class="btn" style="font-size:10px" onclick="testLvlAll(5)">+5 ALL</button>
+          <button class="btn" style="font-size:10px" onclick="testGold(1000)">+1000g</button>
+        </div>
+        <div class="grid3">
+          <button class="btn" style="font-size:9px" onclick="devUnlockDungeons()">🔓 DUNGEONS</button>
+          <button class="btn btn-green" style="font-size:9px" onclick="devHealAll()">💚 HEAL ALL</button>
+          <button class="btn btn-red" style="font-size:9px" onclick="testDmg()">-50% HP</button>
+        </div>
+        <div class="grid2">
+          <button class="btn btn-gold" style="font-size:10px" onclick="devKillFoe()">💥 INSTA-KILL FOE</button>
+          <button class="btn btn-red" style="font-size:10px" onclick="devKoHero()">☠️ KO ACTIVE HERO</button>
+        </div>
+      </div>
+
+      <button class="btn btn-red" style="margin-top:2px" onclick="openModal('mReset')">WIPE ALL DATA (RESET)</button>
+    </div>
+  </div></div>
+
+  <!-- RETREAT / RESET / VICTORY -->
+  <div id="mRetreat" class="hidden modal-bg"><div class="modal-box" style="max-width:295px">
+    <div class="modal-bd" style="text-align:center;padding:16px">
+      <div style="font-size:24px">🏳️</div>
+      <div id="retTitle" class="rpg" style="color:#f3d479;margin:4px 0">RETREAT TO TAVERN?</div>
+      <div id="retSub" style="font-size:11px;color:#cbd5e1;margin-bottom:12px">Flee this battle and return safely to The Hourglass Tavern.</div>
+      <div class="grid2">
+        <button class="btn" onclick="closeModal('mRetreat')">Stay</button>
+        <button class="btn btn-gold" onclick="doRetreat()">Retreat</button>
+      </div>
+    </div>
+  </div></div>
+
+  <div id="mReset" class="hidden modal-bg"><div class="modal-box" style="max-width:285px">
+    <div class="modal-bd" style="text-align:center;padding:16px">
+      <div class="rpg" style="color:#f87171;margin-bottom:6px">WIPE ENTIRE ROSTER?</div>
+      <div style="font-size:11px;color:#cbd5e1;margin-bottom:12px">Erases all heroes, shared gold, quests, talents, and gear.</div>
+      <div class="grid2">
+        <button class="btn" onclick="closeModal('mReset')">Cancel</button>
+        <button class="btn btn-red" onclick="doReset()">Wipe All</button>
+      </div>
+    </div>
+  </div></div>
+
+  <div id="mVic" class="hidden modal-bg"><div class="modal-box" style="max-width:315px;border-color:#fef08a">
+    <div class="modal-bd" style="text-align:center;padding:16px">
+      <div style="font-size:28px">⚔️</div>
+      <div id="vTitle" class="rpg" style="font-size:16px;color:#fef08a;margin:4px 0">VICTORY!</div>
+      <div id="vSub" style="font-size:12px;color:#cbd5e1;margin-bottom:6px"></div>
+      <div id="vRew" class="px" style="font-size:13px;color:#fcd34d;margin-bottom:10px"></div>
+      <div id="vQDone" class="hidden card rpg" style="border-color:#4ade80;color:#4ade80;font-size:11px;margin-bottom:10px">📜 QUEST COMPLETE! Turn in at Tavern to choose your reward!</div>
+      <div class="grid2">
+        <button class="btn" onclick="vicTavern()">🍺 TAVERN</button>
+        <button class="btn btn-gold" onclick="vicNext()">⚔️ HUNT AGAIN</button>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<!-- PLAIN SCRIPTS (NO SERVER / NO CORS NEEDED) -->
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script src="dungeon.js"></script>
+<script src="professions.js"></script>
+<script src="adventure.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
